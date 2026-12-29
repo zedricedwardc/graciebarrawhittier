@@ -50,7 +50,7 @@ describe('appointment-status when the workflow sends no status', () => {
   });
 
   it('keeps a status the workflow did send, without reading', async () => {
-    await call({ status: 'showed' });
+    await call({ customData: { status: 'showed' } });
     expect(getAppointment).not.toHaveBeenCalled();
     expect(handleAppointmentStatusChange).toHaveBeenCalledWith(expect.objectContaining({ status: 'showed' }));
   });
