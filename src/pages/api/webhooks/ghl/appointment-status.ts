@@ -27,6 +27,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { verifyGhlWebhook } from '../../../../lib/webhook-secrets';
 import { handleAppointmentStatusChange, type AppointmentStatus } from '../../../../lib/ghl-adapter';
+import { getAppointment } from '../../../../lib/ghl';
 import { idempotency } from '../../../../lib/idempotency';
 import { GhlError } from '../../../../lib/ghl-rate-limit';
 
@@ -93,6 +94,14 @@ export const POST: APIRoute = async ({ request }) => {
   let raw: unknown;
   try { raw = await request.json(); } catch { return ok({ ok: false, code: 'INVALID_INPUT' }); }
   const normalized = normalizeAppointmentPayload(raw);
+  // {{appointment.status}} arrives empty from the workflow: read it instead.
+  if (!normalized.status && normalized.appointment_id) {
+    try {
+      normalized.status = (await getAppointment(normalized.appointment_id))?.appointmentStatus ?? '';
+    } catch (err) {
+      console.warn('[webhook appointment-status] status read failed', String(err).slice(0, 200));
+    }
+  }
   const parsed = AppointmentStatusPayload.safeParse(normalized);
   if (!parsed.success) {
     return ok({
