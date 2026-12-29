@@ -142,6 +142,19 @@ const PROGRAM_NAME: Record<ProgramKey, string> = {
   adults: 'Adults Brazilian Jiu-Jitsu',
 };
 
+/** Titles written by /api/book and /api/rebook-add-person. */
+const WEBSITE_TITLE = /^.+ (?:(?:trial|re-enroll) — .+ \(\d{1,2}\)|\(rebook\) — .+)$/;
+
+async function isWebsiteBooking(appointmentId: string): Promise<boolean> {
+  try {
+    const appt = await getAppointment(appointmentId);
+    return WEBSITE_TITLE.test(appt?.title ?? '');
+  } catch (err) {
+    console.warn('[agent-booking-completed] title check failed (non-fatal)', String(err).slice(0, 200));
+    return false;
+  }
+}
+
 function computeEndISO(startISO: string, program: ProgramKey): string {
   // Same logic as /api/book — 60 min for adults/juniors, 45 min everything else.
   const duration = program === 'adults' || program === 'juniors' ? 60 : 45;
@@ -181,6 +194,12 @@ export const POST: APIRoute = async ({ request }) => {
   // Parse age safely.
   const age = Number(body.child_age);
   if (!Number.isFinite(age) || age < 3 || age > 99) {
+    // The workflow also fires for bookings made on the website, which /api/book
+    // has already processed and which carry no age. Read-only check: answer ok
+    // and write nothing. Anything else keeps failing as before.
+    if (await isWebsiteBooking(body.appointment_id)) {
+      return ok({ ok: true, code: 'SKIPPED_WEBSITE_BOOKING' });
+    }
     return ok({ ok: false, code: 'INVALID_AGE', received: body.child_age });
   }
 
