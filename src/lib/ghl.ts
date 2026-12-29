@@ -492,6 +492,7 @@ export async function getCalendarEvents(args: {
 
 export interface AppointmentRecord {
   id: string;
+  title?: string;
   startTime?: string;
   endTime?: string;
   calendarId?: string;
